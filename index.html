@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Budget Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#f5f3ee;font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 60px}
+  input:focus{outline:none;border-color:#c8a800!important;box-shadow:0 0 0 3px rgba(200,168,0,.15)!important}
+  .catbtn{transition:all .15s;border:1.5px solid #ddd;cursor:pointer;background:transparent;color:#666;padding:8px 13px;border-radius:40px;font-size:13px;display:inline-flex;align-items:center;gap:5px;font-family:'DM Sans',sans-serif}
+  .catbtn:hover{border-color:#c8a800;color:#c8a800;background:#fffbe6}
+  .catbtn.on{background:#f0c040;color:#1a1400;border-color:#c8a800;font-weight:700}
+  .card{background:#fff;border:1px solid #e8e4d8;border-radius:20px;padding:24px 20px;width:100%;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.08)}
+  .label{color:#aaa;font-size:11px;font-weight:700;letter-spacing:2px;display:block;margin-bottom:8px}
+  .input{width:100%;background:#f9f7f2;border:1px solid #ddd;color:#1a1400;border-radius:10px;padding:12px 14px;font-size:14px;font-family:'DM Sans',sans-serif}
+  .btn-primary{width:100%;background:#f0c040;color:#1a1400;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity .2s}
+  .btn-primary:disabled{opacity:0.4;cursor:not-allowed}
+  .btn-ghost{background:none;border:none;color:#aaa;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;padding:0}
+  @keyframes slideDown{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);padding:11px 26px;border-radius:40px;font-weight:700;font-size:14px;z-index:999;box-shadow:0 8px 32px rgba(0,0,0,.3);animation:slideDown .2s ease;white-space:nowrap;font-family:'DM Sans',sans-serif}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:998;padding:16px}
+  .modal{background:#fff;border-radius:20px;padding:28px;max-width:480px;width:100%;max-height:90vh;overflow:auto}
+  .step-num{width:26px;height:26px;border-radius:50%;background:#f0c040;color:#000;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0;margin-top:2px}
+  pre{background:#f4f2eb;color:#2a6040;font-size:11px;padding:16px;border-radius:10px;overflow:auto;max-height:220px;line-height:1.6;border:1px solid #e0ddd0;white-space:pre-wrap;word-break:break-word}
+  .summary-card{background:#fff;border:1px solid #e8e4d8;border-radius:16px;padding:18px 20px;width:100%;max-width:480px;margin-bottom:16px}
+  .progress-track{background:#eee;border-radius:99px;height:7px;overflow:hidden;margin-bottom:6px}
+  .progress-bar{height:100%;border-radius:99px;transition:width .6s ease}
+  .over-warning{color:#e05a5a;font-size:12px;font-weight:700;text-align:center;animation:pulse 1.4s infinite;margin-bottom:4px}
+  .err-box{color:#e05a5a;font-size:13px;margin-bottom:12px;background:rgba(224,90,90,.1);padding:10px 14px;border-radius:8px}
+  h1{font-family:'Playfair Display',serif;font-size:clamp(24px,5vw,36px);font-weight:900;color:#1a1400;line-height:1.1}
+  h2{font-family:'Playfair Display',serif}
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast" class="toast" style="display:none"></div>
+
+<!-- SCRIPT MODAL -->
+<div id="scriptModal" class="overlay" style="display:none">
+  <div class="modal">
+    <h2 style="color:#c8a800;margin-bottom:6px;font-size:22px">⚙️ One-Time Setup</h2>
+    <p style="color:#999;font-size:13px;margin-bottom:20px">Do this once and the app is connected forever.</p>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:18px">
+      <div style="display:flex;gap:12px"><div class="step-num">1</div><div><div style="color:#1a1400;font-weight:600;font-size:14px">Open Apps Script</div><div style="color:#999;font-size:13px">In your Google Sheet → Extensions → Apps Script</div></div></div>
+      <div style="display:flex;gap:12px"><div class="step-num">2</div><div><div style="color:#1a1400;font-weight:600;font-size:14px">Replace & paste</div><div style="color:#999;font-size:13px">Delete all existing code, paste the script below, Save (Ctrl+S)</div></div></div>
+      <div style="display:flex;gap:12px"><div class="step-num">3</div><div><div style="color:#1a1400;font-weight:600;font-size:14px">Deploy as Web App</div><div style="color:#999;font-size:13px">Deploy → New deployment → Web app · Execute as: Me · Access: Anyone</div></div></div>
+      <div style="display:flex;gap:12px"><div class="step-num">4</div><div><div style="color:#1a1400;font-weight:600;font-size:14px">Authorise</div><div style="color:#999;font-size:13px">Click 'Authorise access', choose your Google account, click Allow</div></div></div>
+      <div style="display:flex;gap:12px"><div class="step-num">5</div><div><div style="color:#1a1400;font-weight:600;font-size:14px">Copy the URL</div><div style="color:#999;font-size:13px">Paste the Web App URL into the app</div></div></div>
+    </div>
+    <div style="position:relative">
+      <pre id="scriptText"></pre>
+      <button onclick="copyScript()" id="copyBtn" style="position:absolute;top:10px;right:10px;background:#f0c040;color:#000;border:none;border-radius:6px;padding:5px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:background .2s">Copy</button>
+    </div>
+    <button onclick="closeScriptModal()" style="margin-top:14px;width:100%;background:#f0ece0;color:#555;border:none;border-radius:10px;padding:12px;font-size:14px;cursor:pointer;font-weight:600;font-family:'DM Sans',sans-serif">Close</button>
+  </div>
+</div>
+
+<!-- BUDGET MODAL -->
+<div id="budgetModal" class="overlay" style="display:none">
+  <div class="modal" style="border:2px solid #f0c040;text-align:center;max-width:380px">
+    <div style="font-size:44px;margin-bottom:10px">🗓️</div>
+    <h2 style="color:#c8a800;margin-bottom:8px;font-size:24px">New Month!</h2>
+    <p style="color:#777;font-size:14px;margin-bottom:6px;line-height:1.6">A new sheet for <strong id="monthName" style="color:#1a1400"></strong> has been created in your Google doc.</p>
+    <p style="color:#777;font-size:14px;margin-bottom:22px">What's the total budget for this month?</p>
+    <input id="budgetInput" type="number" placeholder="e.g. 3000" class="input" style="font-size:22px;font-weight:700;font-family:'Playfair Display',serif;text-align:center;margin-bottom:16px" onkeydown="if(event.key==='Enter')saveBudget()"/>
+    <button onclick="saveBudget()" id="budgetSaveBtn" class="btn-primary" style="font-size:16px;font-weight:800">Set Budget →</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<div style="text-align:center;margin-bottom:20px;margin-top:4px">
+  <div style="color:#b8960a;font-size:10px;letter-spacing:5px;font-weight:700;margin-bottom:5px">HOUSEHOLD</div>
+  <h1>Budget Tracker</h1>
+  <div id="monthLabel" style="color:#999;font-size:12px;margin-top:4px;letter-spacing:1px"></div>
+</div>
+
+<!-- BUDGET SUMMARY (hidden until connected) -->
+<div id="summaryCard" class="summary-card" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+    <div>
+      <div class="label" style="margin-bottom:3px">BUDGET</div>
+      <div id="sumBudget" style="color:#4caf82;font-size:22px;font-weight:800;font-family:'Playfair Display',serif">$0.00</div>
+    </div>
+    <div style="text-align:center">
+      <div class="label" style="margin-bottom:3px">REMAINING</div>
+      <div id="sumRemaining" style="font-size:22px;font-weight:800;font-family:'Playfair Display',serif;color:#1a1400">$0.00</div>
+    </div>
+    <div style="text-align:right">
+      <div class="label" style="margin-bottom:3px">SPENT</div>
+      <div id="sumSpent" style="color:#e05a5a;font-size:22px;font-weight:800;font-family:'Playfair Display',serif">$0.00</div>
+    </div>
+  </div>
+  <div class="progress-track">
+    <div id="progressBar" class="progress-bar" style="width:0%;background:linear-gradient(90deg,#4caf82,#f0c040)"></div>
+  </div>
+  <div id="overWarning" class="over-warning" style="display:none"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+    <button class="btn-ghost" onclick="showBudgetModal()">✏️ Update budget</button>
+    <button class="btn-ghost" onclick="doRefresh()" style="display:flex;align-items:center;gap:4px"><span id="refreshIcon">↻</span> Refresh</button>
+  </div>
+</div>
+
+<!-- MAIN CARD -->
+<div class="card">
+
+  <!-- CONNECTION SCREEN -->
+  <div id="connectScreen">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+      <div style="color:#1a1400;font-weight:700;font-size:16px">Connect Google Sheet</div>
+      <button onclick="showScriptModal()" style="background:transparent;border:1px solid #c8a800;color:#c8a800;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;font-weight:600;font-family:'DM Sans',sans-serif">Setup Guide</button>
+    </div>
+    <label class="label">APPS SCRIPT WEB APP URL</label>
+    <input id="urlInput" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:12px"/>
+    <div id="connectErr" class="err-box" style="display:none"></div>
+    <button id="connectBtn" class="btn-primary" onclick="doConnect()">Connect & Load Sheet</button>
+  </div>
+
+  <!-- ENTRY FORM (hidden until connected) -->
+  <div id="entryForm" style="display:none">
+    <label class="label">CATEGORY</label>
+    <div id="catButtons" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:20px"></div>
+
+    <label class="label">AMOUNT ($)</label>
+    <input id="amountInput" type="number" placeholder="0.00" class="input" style="font-size:26px;font-weight:700;font-family:'Playfair Display',serif;margin-bottom:14px" oninput="updateSubmitBtn()"/>
+
+    <label class="label">NOTE (optional)</label>
+    <input id="noteInput" type="text" placeholder="e.g. Grocery run at Costco" class="input" style="margin-bottom:22px" onkeydown="if(event.key==='Enter')doSubmit()"/>
+
+    <button id="submitBtn" class="btn-primary" onclick="doSubmit()" disabled>Add $0 → For Leo</button>
+
+    <div style="display:flex;justify-content:space-between;margin-top:14px">
+      <button class="btn-ghost" onclick="showScriptModal()">📋 Script</button>
+      <button class="btn-ghost" onclick="disconnect()">← Change sheet</button>
+    </div>
+  </div>
+
+</div>
+
+<p style="color:#bbb;font-size:12px;margin-top:18px;text-align:center;max-width:360px;line-height:1.6">
+  Both you and your husband bookmark this file. Numbers sync from Google Sheet every 30 seconds, or tap Refresh.
+</p>
+
+<script>
+// ── Categories ────────────────────────────────────────────────────────────────
+const CATEGORIES = [
+  {id:"leo",       label:"For Leo",                  emoji:"🦁"},
+  {id:"bills",     label:"Bills & Subscriptions",    emoji:"📄"},
+  {id:"food",      label:"Food & Supplies",          emoji:"🛒"},
+  {id:"car",       label:"Car & Transport",          emoji:"🚗"},
+  {id:"goingout",  label:"Going Out, Food & Drinks", emoji:"🍹"},
+  {id:"wardrobe",  label:"Wardrobe",                 emoji:"👗"},
+  {id:"wellbeing", label:"Wellbeing",                emoji:"🌿"},
+  {id:"gifts",     label:"Gifts",                    emoji:"🎁"},
+  {id:"other",     label:"Other",                    emoji:"📦"},
+  {id:"travel",    label:"Travel",                   emoji:"✈️"},
+];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let scriptUrl = localStorage.getItem("bt_url") || "";
+let budget = 0, spent = 0, currentMonth = "";
+let selectedCat = CATEGORIES[0].label;
+let pollTimer = null;
+
+// ── Script text ───────────────────────────────────────────────────────────────
+const SCRIPT_TEXT = `// ════════════════════════════════════════════════════════
+//  BUDGET TRACKER — Google Apps Script
+//  Extensions → Apps Script → paste → Save → Deploy → Web App
+//  Execute as: Me  |  Who has access: Anyone
+// ════════════════════════════════════════════════════════
+
+const CATEGORIES = [
+  "For Leo","Bills & Subscriptions","Food & Supplies",
+  "Car & Transport","Going Out, Food & Drinks","Wardrobe",
+  "Wellbeing","Gifts","Other","Travel"
+];
+const CONFIG_SHEET = "Config";
+
+function getMonthSheetName(date) {
+  const d = date || new Date();
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), "MMM yyyy");
+}
+
+function getOrCreateConfigSheet(ss) {
+  let sheet = ss.getSheetByName(CONFIG_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG_SHEET);
+    sheet.hideSheet();
+    sheet.getRange("A1").setValue("budget");
+    sheet.getRange("B1").setValue(0);
+    sheet.getRange("A2").setValue("month");
+    sheet.getRange("B2").setValue("");
+  }
+  return sheet;
+}
+
+function getOrCreateMonthSheet(ss, name) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name, 0);
+    let row = 1;
+    CATEGORIES.forEach(cat => {
+      sheet.getRange(row, 1).setValue(cat);
+      const headerRange = sheet.getRange(row, 1, 1, 2);
+      headerRange.setFontWeight("bold");
+      headerRange.setBackground("#e8f4ec");
+      headerRange.setFontColor("#1a6035");
+      for (let i = 1; i <= 5; i++) {
+        sheet.getRange(row + i, 1).setValue("");
+        sheet.getRange(row + i, 2).setValue("");
+      }
+      row += 6;
+    });
+    sheet.setColumnWidth(1, 120);
+    sheet.setColumnWidth(2, 280);
+  }
+  return sheet;
+}
+
+function ensureCurrentMonthSheet(ss) {
+  const name = getMonthSheetName();
+  getOrCreateMonthSheet(ss, name);
+  return name;
+}
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const config = getOrCreateConfigSheet(ss);
+    const monthName = ensureCurrentMonthSheet(ss);
+    const budget = parseFloat(config.getRange("B1").getValue()) || 0;
+    const sheet = ss.getSheetByName(monthName);
+    const vals = sheet.getDataRange().getValues();
+    let spent = 0;
+    for (let i = 0; i < vals.length; i++) {
+      const cell = vals[i][0];
+      if (typeof cell === "number" && cell > 0) spent += cell;
+      if (typeof cell === "string" && !isNaN(parseFloat(cell)) && parseFloat(cell) > 0) spent += parseFloat(cell);
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      success: true, budget,
+      spent: Math.round(spent * 100) / 100,
+      remaining: Math.round((budget - spent) * 100) / 100,
+      month: monthName
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService.createTextOutput(JSON.stringify({success:false,error:err.toString()})).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const config = getOrCreateConfigSheet(ss);
+    const monthName = ensureCurrentMonthSheet(ss);
+
+    if (data.action === "set_budget") {
+      config.getRange("B1").setValue(data.budget);
+      config.getRange("B2").setValue(monthName);
+      return ContentService.createTextOutput(JSON.stringify({success:true,month:monthName})).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (data.action === "add_entry") {
+      const { category, amount, note } = data;
+      const sheet = ss.getSheetByName(monthName);
+      const allValues = sheet.getDataRange().getValues();
+      let catRow = -1;
+      for (let i = 0; i < allValues.length; i++) {
+        if (String(allValues[i][0]).trim().toLowerCase() === category.trim().toLowerCase()) { catRow = i; break; }
+      }
+      if (catRow === -1) return ContentService.createTextOutput(JSON.stringify({success:false,error:"Category not found: "+category})).setMimeType(ContentService.MimeType.JSON);
+      let insertRow = catRow + 1;
+      while (insertRow < allValues.length) {
+        const v = String(allValues[insertRow][0]).trim();
+        if (v !== "" && isNaN(Number(v))) break;
+        if (v === "") break;
+        insertRow++;
+      }
+      const sheetRow = insertRow + 1;
+      const cellVal = sheet.getRange(sheetRow, 1).getValue();
+      if (cellVal === "" || cellVal === null) {
+        sheet.getRange(sheetRow, 1).setValue(amount);
+        sheet.getRange(sheetRow, 2).setValue(note || "");
+      } else {
+        sheet.insertRowBefore(sheetRow);
+        sheet.getRange(sheetRow, 1).setValue(amount);
+        sheet.getRange(sheetRow, 2).setValue(note || "");
+      }
+      return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({success:false,error:"Unknown action"})).setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService.createTextOutput(JSON.stringify({success:false,error:err.toString()})).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.getElementById("scriptText").textContent = SCRIPT_TEXT;
+buildCatButtons();
+
+if (scriptUrl) {
+  document.getElementById("urlInput").value = scriptUrl;
+  fetchState(scriptUrl).then(() => {
+    showEntryForm();
+    startPolling();
+  }).catch(() => {});
+}
+
+// ── Category buttons ──────────────────────────────────────────────────────────
+function buildCatButtons() {
+  const container = document.getElementById("catButtons");
+  container.innerHTML = "";
+  CATEGORIES.forEach(cat => {
+    const btn = document.createElement("button");
+    btn.className = "catbtn" + (cat.label === selectedCat ? " on" : "");
+    btn.innerHTML = `<span>${cat.emoji}</span><span>${cat.label}</span>`;
+    btn.onclick = () => {
+      selectedCat = cat.label;
+      buildCatButtons();
+      updateSubmitBtn();
+    };
+    container.appendChild(btn);
+  });
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function fmt(n) { return Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function showToast(msg, type="success") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.background = type === "error" ? "#c0392b" : "#27ae60";
+  t.style.color = "#fff";
+  t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 3500);
+}
+
+function updateSummary() {
+  const remaining = budget - spent;
+  const overBudget = remaining < 0;
+  const pct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+
+  document.getElementById("sumBudget").textContent = "$" + fmt(budget);
+  document.getElementById("sumSpent").textContent = "$" + fmt(spent);
+  document.getElementById("sumRemaining").textContent = (overBudget ? "−" : "") + "$" + fmt(remaining);
+  document.getElementById("sumRemaining").style.color = overBudget ? "#e05a5a" : "#1a1400";
+
+  const bar = document.getElementById("progressBar");
+  bar.style.width = pct + "%";
+  bar.style.background = overBudget ? "#e05a5a" : "linear-gradient(90deg,#4caf82,#f0c040)";
+
+  const warn = document.getElementById("overWarning");
+  if (overBudget) {
+    warn.style.display = "block";
+    warn.textContent = "⚠️ Over budget by $" + fmt(Math.abs(remaining));
+  } else {
+    warn.style.display = "none";
+  }
+
+  const submitBtn = document.getElementById("submitBtn");
+  if (submitBtn) submitBtn.style.background = overBudget ? "#c0392b" : "#f0c040";
+}
+
+function updateSubmitBtn() {
+  const amt = parseFloat(document.getElementById("amountInput").value);
+  const btn = document.getElementById("submitBtn");
+  if (!btn) return;
+  btn.disabled = !amt || amt <= 0;
+  btn.textContent = `Add $${amt > 0 ? amt.toFixed(2) : "0"} → ${selectedCat}`;
+}
+
+function showEntryForm() {
+  document.getElementById("connectScreen").style.display = "none";
+  document.getElementById("entryForm").style.display = "block";
+  document.getElementById("summaryCard").style.display = "block";
+  document.getElementById("monthLabel").textContent = currentMonth;
+  updateSummary();
+}
+
+function disconnect() {
+  localStorage.removeItem("bt_url");
+  scriptUrl = "";
+  clearInterval(pollTimer);
+  document.getElementById("connectScreen").style.display = "block";
+  document.getElementById("entryForm").style.display = "none";
+  document.getElementById("summaryCard").style.display = "none";
+  document.getElementById("monthLabel").textContent = "";
+}
+
+// ── Modals ────────────────────────────────────────────────────────────────────
+function showScriptModal() { document.getElementById("scriptModal").style.display = "flex"; }
+function closeScriptModal() { document.getElementById("scriptModal").style.display = "none"; }
+function showBudgetModal() {
+  document.getElementById("monthName").textContent = currentMonth;
+  document.getElementById("budgetInput").value = "";
+  document.getElementById("budgetModal").style.display = "flex";
+  setTimeout(() => document.getElementById("budgetInput").focus(), 100);
+}
+function closeBudgetModal() { document.getElementById("budgetModal").style.display = "none"; }
+
+function copyScript() {
+  navigator.clipboard.writeText(SCRIPT_TEXT).then(() => {
+    const btn = document.getElementById("copyBtn");
+    btn.textContent = "✓ Copied!";
+    btn.style.background = "#4caf82";
+    setTimeout(() => { btn.textContent = "Copy"; btn.style.background = "#f0c040"; }, 2500);
+  });
+}
+
+// ── API calls ─────────────────────────────────────────────────────────────────
+async function fetchState(url) {
+  const res = await fetch(url || scriptUrl);
+  const data = await res.json();
+  if (data.success) {
+    budget = data.budget || 0;
+    spent = data.spent || 0;
+    currentMonth = data.month || "";
+    updateSummary();
+    document.getElementById("monthLabel").textContent = currentMonth;
+    if (!budget || budget === 0) showBudgetModal();
+  }
+  return data;
+}
+
+async function doConnect() {
+  const url = document.getElementById("urlInput").value.trim().replace(/\/$/, "");
+  if (!url) return;
+  const btn = document.getElementById("connectBtn");
+  const errBox = document.getElementById("connectErr");
+  btn.disabled = true;
+  btn.textContent = "Connecting…";
+  errBox.style.display = "none";
+  try {
+    const data = await fetchState(url);
+    if (data.success) {
+      scriptUrl = url;
+      localStorage.setItem("bt_url", url);
+      showEntryForm();
+      startPolling();
+      if (!budget || budget === 0) showBudgetModal();
+    } else {
+      errBox.textContent = data.error || "Connection failed. Check the URL.";
+      errBox.style.display = "block";
+    }
+  } catch(e) {
+    errBox.textContent = "Could not connect. Make sure the script is deployed correctly and the URL ends in /exec";
+    errBox.style.display = "block";
+  }
+  btn.disabled = false;
+  btn.textContent = "Connect & Load Sheet";
+}
+
+async function saveBudget() {
+  const val = parseFloat(document.getElementById("budgetInput").value);
+  if (!val || val <= 0) return;
+  const btn = document.getElementById("budgetSaveBtn");
+  btn.disabled = true;
+  btn.textContent = "Saving…";
+  try {
+    const res = await fetch(scriptUrl, {
+      method: "POST",
+      body: JSON.stringify({action:"set_budget", budget:val})
+    });
+    const data = await res.json();
+    if (data.success) {
+      budget = val;
+      spent = 0;
+      currentMonth = data.month || currentMonth;
+      document.getElementById("monthLabel").textContent = currentMonth;
+      updateSummary();
+      closeBudgetModal();
+      showToast(`Budget set to $${fmt(val)} for ${currentMonth} 🎯`);
+    } else {
+      showToast(data.error || "Failed to save budget.", "error");
+    }
+  } catch {
+    showToast("Network error saving budget.", "error");
+  }
+  btn.disabled = false;
+  btn.textContent = "Set Budget →";
+}
+
+async function doSubmit() {
+  const amt = parseFloat(document.getElementById("amountInput").value);
+  const note = document.getElementById("noteInput").value.trim();
+  if (!amt || amt <= 0) return;
+  const btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.textContent = "Adding to sheet…";
+  try {
+    const res = await fetch(scriptUrl, {
+      method: "POST",
+      body: JSON.stringify({action:"add_entry", category:selectedCat, amount:amt, note})
+    });
+    const data = await res.json();
+    if (data.success) {
+      spent = Math.round((spent + amt) * 100) / 100;
+      updateSummary();
+      showToast(`$${amt.toFixed(2)} added to "${selectedCat}" ✓`);
+      document.getElementById("amountInput").value = "";
+      document.getElementById("noteInput").value = "";
+      updateSubmitBtn();
+    } else {
+      showToast(data.error || "Error writing to sheet.", "error");
+    }
+  } catch {
+    showToast("Network error. Check your connection.", "error");
+  }
+  btn.disabled = false;
+  updateSubmitBtn();
+}
+
+async function doRefresh() {
+  const icon = document.getElementById("refreshIcon");
+  icon.style.animation = "spin .8s linear infinite";
+  await fetchState().catch(() => {});
+  icon.style.animation = "none";
+}
+
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => fetchState().catch(() => {}), 30000);
+}
+</script>
+</body>
+</html>
